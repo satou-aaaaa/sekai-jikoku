@@ -449,6 +449,8 @@ try {
       const s = await mem(q);
       check("あとからは adays に入り、今日の記録・続けた日・シェア・Ko-fi には数えない", s.adays[d] && !s.days[d] && (await q.locator(".share").count()) === 0 && (await q.locator(".kofi").count()) === 0);
       await q.click("#go-cal");
+      // その日が前の月なら、前の月を開いてから探す（shared-workflows incidents/2026-11-28-qa-cal-month-end.md）
+      if (!(await q.locator(`.cal [data-k="${d}"]`).count())) await q.click("#prev");
       check("カレンダーに ↺ で残る", await q.locator(`.cal .c.late[data-k="${d}"]`).count() === 1);
     }
     await q.context().close();
