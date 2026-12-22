@@ -66,7 +66,7 @@ const idOf = (t) => t.split("|")[0].split(":")[1];
     const ans = Math.round((G.dayMs(kb) - G.dayMs(P.k)) / 864e5) * 1440 + mb;
     if (ans !== P.want) why.push(`答え ${ans}/${P.want}`);
     if (P.ans !== id || (P.from !== id && P.to !== id) || P.from === P.to) why.push("町");
-    if (lv < 2 && P.from !== "tyo") why.push("やさしい・ふつうは東京から");
+    if (lv < 2 && P.from !== "tyo" && !(lv === 1 && P.k >= G.V3DAY && P.from === id && P.to === "tyo")) why.push("やさしいは東京から・ふつうは東京から（12-25 からは町→東京も）");
     if (lv === 0 && (kb !== P.k || P.dstTo || P.dstFrom || !G.honest(B) || P.m < 360 || P.m > 1320)) why.push("やさしいは同じ日・夏時間なし・朝6時〜夜10時");
     if (P.m % (lv === 2 ? 30 : 60) !== 0) why.push("出す時刻のきざみ");
     for (const c of [A, B]) if (G.offAt(c, P.u - 4 * 36e5) !== G.offAt(c, P.u + 4 * 36e5)) why.push("切りかわりの近く");
@@ -80,6 +80,21 @@ const idOf = (t) => t.split("|")[0].split(":")[1];
   check("問題を作るのは速い（全部で8秒以内）", Date.now() - t0 < 8000, `${Date.now() - t0}ms`);
   const c1 = cross[1] / (G.POOL[1].length * 40), c2 = cross[2] / (G.POOL[2].length * 40);
   check("ふつう・むずかしいは日付がかわる問題が3〜7割・ふつうにサマータイム中の問題も出る・むずかしいは町→東京・町→町も出る", c1 > 0.3 && c1 < 0.7 && c2 > 0.3 && c2 < 0.7 && dst1 > 50 && kinds.every((x) => x > 50), `ふつう${Math.round(c1 * 100)}%・むずかしい${Math.round(c2 * 100)}%・夏時間${dst1}・種類${kinds}`);
+}
+{
+  // ふつうに「町 → 東京」の向きが混ざる（2026-12-25 から）。それより前の日の問題は変えない
+  const { createHash } = await import("node:crypto"), h = createHash("sha1");
+  const dk = (i) => new Date(Date.parse(G.EPOCH) + i * 864e5).toISOString().slice(0, 10);
+  for (let i = 0; dk(i) < G.V3DAY; i++) { const d = dk(i);
+    for (const t of [...G.dailyTags(d), ...G.hardTags(d)]) h.update(JSON.stringify(G.make(t)));
+    for (const id of G.IDS) if (id !== "tyo") for (let lv = 0; lv < 3; lv++) { try { h.update(JSON.stringify(G.make(`${lv}:${id}|p${d}`))); } catch { h.update("x"); } } }
+  check("2026-12-25 より前の日の問題（今日の5問・上級・練習の全部の町）は、前のまま変わらない", h.digest("hex") === "40cd8677d2afe2b2153ac0b134fb2312330e3657");
+  let rev = 0, n = 0, wrong = 0, rbad = 0;
+  for (let i = 0; i < 60; i++) { const d = new Date(Date.parse(G.V3DAY) + i * 864e5).toISOString().slice(0, 10);
+    for (const id of G.POOL[1]) { const P = G.make(`1:${id}|p${d}`); n++; if (P.kind === 1) { rev++; if (P.from !== id || P.to !== "tyo") rbad++; } else if (P.from !== "tyo" || P.to !== id) wrong++; } }
+  check("ふつう（12-25 から）：3〜5割は「町 → 東京」・残りは「東京 → 町」・向きの種類がまざらない", rev / n > 0.3 && rev / n < 0.5 && !wrong && !rbad, `${(100 * rev / n).toFixed(0)}%`);
+  let t12 = 0; for (let i = 0; i < 60; i++) { const d = new Date(Date.parse(G.V3DAY) + i * 864e5).toISOString().slice(0, 10); const ks = new Set(G.dailyTags(d).filter((t) => t[0] === "1").map((t) => G.make(t).kind)); if (ks.size === 2) t12++; }
+  check("今日の5問のふつう2問は、60日のうち1割以上の日で「東京→町」と「町→東京」が両方出る", t12 >= 6, `${t12}日`);
 }
 {
   // 今日の5問・上級の組み方（3年分）

@@ -165,6 +165,7 @@
   function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function shuffled(arr, R) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
+  const V3DAY = "2026-12-25"; // この日から、ふつうに「町 → 東京」の向きが混ざる（make）
   const LV = ["やさしい", "ふつう", "むずかしい"];
   // 難しさごとに出せる町。やさしい：時刻が1時間きざみで、地図の帯を数えれば近づけ、サマータイムの無い町。ふつう：1時間きざみの町。むずかしい：全部
   const POOL = [IDS.filter((id) => honest(BY[id]) && !BY[id].dst), IDS.filter((id) => whole(BY[id])), IDS.slice()];
@@ -176,6 +177,8 @@
     if (!city || id === "tyo" || !(lv >= 0 && lv <= 2) || !dm || !Number.isFinite(dayMs(dm[1]))) throw new Error("知らない問題: " + tag);
     const k = dm[1], R = rng(seedOf(tag)), tyo = BY.tyo;
     let from = tyo, to = city, kind = 0;
+    // ふつうは、2026-12-25 の日から3問に1問ほど「その町 → 東京」にする（足し算だけでなく、引き算の向きも使う。前の日までの問題は変えない）
+    if (lv === 1 && k >= V3DAY && R() < 0.4) { from = city; to = tyo; kind = 1; }
     if (lv === 2) {
       // むずかしい：東京から30分・15分きざみの町へ／その町から東京へ／ほかの町から
       kind = !whole(city) ? [0, 1, 2][Math.floor(R() * 3)] : [1, 2, 2][Math.floor(R() * 3)];
@@ -265,7 +268,7 @@
     if (c.note) out.push(c.note);
     return out;
   }
-  const API = { lonFact, C, BY, IDS, AREAS, RULES, LV, POOL, DPOOL, whole, honest, sunday, span, dstOn, offAt, utcOf, localOf, dateStr, clockStr, clock24, offStr, hoursStr, placeStr, seedOf, rng, shuffled, make, dailyTags, hardTags, dayIdx, EPOCH, facts, dayMs, keyOf };
+  const API = { lonFact, C, BY, IDS, AREAS, RULES, LV, POOL, DPOOL, whole, honest, sunday, span, dstOn, offAt, utcOf, localOf, dateStr, clockStr, clock24, offStr, hoursStr, placeStr, seedOf, rng, shuffled, V3DAY, make, dailyTags, hardTags, dayIdx, EPOCH, facts, dayMs, keyOf };
   if (typeof module === "object" && module.exports) module.exports = API;
   root.JIKOKU = API;
 })(typeof window !== "undefined" ? window : globalThis);
